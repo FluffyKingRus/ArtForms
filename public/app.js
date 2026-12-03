@@ -3,7 +3,6 @@ import { exampleStart, formatStart, renderSchedule } from './schedule.js';
 
 const main = document.querySelector('#screen');
 const action = document.querySelector('#dock-action');
-const masthead = document.querySelector('.masthead');
 const pagesDemo = location.pathname.endsWith('/public/app.html');
 const tg = pagesDemo ? null : window.Telegram?.WebApp;
 const rubles = new Intl.NumberFormat('ru-RU', {
@@ -117,10 +116,7 @@ function home() {
   track(course);
   return `
     <section class="hero-copy">
-      <div class="hero-meta">
-        <p class="eyebrow">Офлайн · Красноярск</p>
-        <a class="brand" href="#about" aria-label="О школе ArtForms">ART<span>FORMS</span></a>
-      </div>
+      <p class="eyebrow">Офлайн · Красноярск</p>
       <h1>Школа компьютерной графики</h1>
       <p class="subtitle">Научим 2D, 3D и геймдеву с нуля</p>
     </section>
@@ -342,7 +338,6 @@ function render({ focus = false } = {}) {
   const { page, id, query } = route();
   const course = courses.find(item => item.id === id);
   const active = page === 'course' ? 'courses' : ['courses', 'about', 'apply'].includes(page) ? page : 'home';
-  masthead.hidden = page === 'home';
   main.classList.toggle('home-screen', page === 'home');
   const renderPage = {
     home,
