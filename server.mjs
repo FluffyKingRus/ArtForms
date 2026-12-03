@@ -8,9 +8,12 @@ import { openDatabase, transaction, leadEntry, digest, now } from './db.mjs';
 import { assert, HttpError, jsonString, limiter, readJson, sendJson } from './http.mjs';
 import { processUpdate, sendConfirmation, sendConfirmedAppointment, verifyInitData } from './telegram.mjs';
 
+import { exampleStart } from './public/schedule.js';
+
 const publicRoot = new URL('./public/', import.meta.url);
 const assets = new Map([
   ['/', 'app.html'], ['/admin', 'admin.html'], ['/admin/', 'admin.html'],
+  ['/schedule.js', 'schedule.js'],
   ['/course-cards.css', 'course-cards.css'], ['/course-cards.js', 'course-cards.js'],
   ['/app.css', 'app.css'], ['/app.js', 'app.js'], ['/admin.css', 'admin.css'], ['/admin.js', 'admin.js'],
 ]);
@@ -114,6 +117,9 @@ export function makeServer({
     assert(kind === 'trial' || kind === 'course', 'Выберите вариант записи.');
     const courseId = body.courseId == null || body.courseId === '' ? null : jsonString(body.courseId, 'Курс', 60, true);
 
+    const requestedStart = body.requestedStart ?? null;
+    assert(requestedStart === null || (kind === 'course' && exampleStart(courseId, requestedStart)), 'Выберите дату из примера расписания.');
+
     const stored = transaction(db, () => {
       const previous = db.prepare('SELECT id FROM leads WHERE request_key = ?').get(key);
       if (previous) return { id: previous.id, created: false };
@@ -135,7 +141,7 @@ export function makeServer({
       const note = '';
       const status = 'new';
       const data = {
-        name, contact, kind, courseId, courseTitle, price, status, assignee, appointment, note,
+        name, contact, kind, courseId, courseTitle, price, status, assignee, appointment, note, requestedStart,
         telegramId: account?.id ?? null, telegramUsername: account?.username ?? null,
         source: account ? 'telegram' : 'web',
         history: [{ at: createdAt, by: null, status, assignee, appointment, note }],

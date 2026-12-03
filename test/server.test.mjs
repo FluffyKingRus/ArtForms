@@ -85,7 +85,13 @@ test('catalog, enrollment, staff workflow, accounting and publishing', async con
   course.total = 234000;
   assert.equal((await edit('publish', course, 2)).data.entry.published.total, 234000);
   assert.equal((await submit({ ...application, requestId: 'another-request-321', quote: original })).status, 409);
-  assert.equal((await submit({ ...application, requestId: 'another-request-321', quote: course })).status, 201);
+  const courseRequest = { ...application, kind: 'course', requestId: 'another-request-321', quote: course };
+  assert.equal((await submit({ ...courseRequest, requestedStart: '2027-01-12' })).status, 400);
+  const datedBooking = await submit({ ...courseRequest, requestedStart: '2027-01-07' });
+  assert.equal(datedBooking.status, 201);
+  const recent = (await editor('/leads?kind=course')).data.leads[0];
+  assert.equal(recent.requestedStart, '2027-01-07');
+  assert.equal(recent.appointment, null);
   assert.equal((await edit('archive', course, 3)).status, 200);
   const updatedCatalog = (await api('/api/catalog')).data.courses;
   assert.equal(updatedCatalog.some(item => item.id === '3d'), false);

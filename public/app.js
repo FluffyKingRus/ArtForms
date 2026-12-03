@@ -1,4 +1,5 @@
 import { renderCourseCards } from './course-cards.js';
+import { exampleStart, formatStart, renderSchedule } from './schedule.js';
 
 const main = document.querySelector('#screen');
 const action = document.querySelector('#dock-action');
@@ -23,6 +24,7 @@ const directions = [
 let courses = [];
 let category = '3d';
 let stage = null;
+const scheduleState = { view: 'list', month: 0, selected: null };
 const seenCourses = new Set();
 let confirmation = null;
 let pendingRequest = null;
@@ -52,16 +54,17 @@ function courseLink(id) {
   return '#course/' + encodeURIComponent(id);
 }
 
-function applyLink(kind, courseId) {
+function applyLink(kind, courseId, start) {
   const params = new URLSearchParams({ kind });
   if (courseId) params.set('course', courseId);
+  if (start) params.set('start', start);
   return '#apply?' + params;
 }
 
 function route() {
   const [path = '', query = ''] = window.location.hash.slice(1).split('?', 2);
   const [routeName, id] = path.split('&', 1)[0].split('/');
-  const page = !routeName || routeName.startsWith('tgWebApp') ? 'home' : routeName;
+  const page = !routeName || routeName.startsWith('tgWebApp') ? 'home' : routeName === 'prices' ? 'courses' : routeName;
   try {
     return { page, id: decodeURIComponent(id ?? ''), query: new URLSearchParams(query) };
   } catch {
@@ -94,16 +97,16 @@ function gallery(course, direction) {
     ? direction.stages
     : images.map((_, index) => `Кадр ${index + 1}`);
   const current = Math.min(stage ?? labels.length - 1, labels.length - 1);
-  const overview = fixed && stage === null;
-  const image = fixed
-    ? `./media/${direction.key}-${overview ? 'overview' : current}.webp`
-    : images[current];
+  const image = fixed ? `./media/${direction.key}-${current}.webp` : images[current];
   return `
-    <figure class="gallery">
-      <img class="gallery-image" src="${escape(image)}" alt="${escape(fixed ? course.title : course.project || course.title)} · ${escape(overview ? labels.join(', ') : labels[current])}" width="750" height="400">
+    <figure class="home-project">
+      <img class="gallery-image" src="${escape(image)}" alt="${escape(course.project || course.title)} · ${escape(labels[current])}" width="750" height="400">
+      <figcaption class="project-caption">
+        <a href="${courseLink(course.id)}"><strong>${escape(course.title)}</strong><span>${escape(course.summary)}</span></a>
+        ${fixed ? '<small>Демонстрационный проект</small>' : ''}
+      </figcaption>
       ${labels.length > 1 ? `<div class="stages" role="group" aria-label="Этап проекта">${labels.map((label, index) =>
-        `<button type="button" data-stage="${index}" aria-pressed="${!overview && index === current}">${escape(label)}</button>`).join('')}</div>` : ''}
-      <figcaption class="gallery-caption"><span>${fixed ? 'Демонстрационный проект' : 'Пример проекта'}</span><a class="line-link" href="${courseLink(course.id)}">О направлении</a></figcaption>
+        `<button type="button" data-stage="${index}" aria-pressed="${index === current}">${escape(label)}</button>`).join('')}</div>` : ''}
     </figure>`;
 }
 
@@ -121,18 +124,17 @@ function home() {
       <h1>Школа компьютерной графики</h1>
       <p class="subtitle">Научим 2D, 3D и геймдеву с нуля</p>
     </section>
-    ${course ? `<section class="home-showcase" aria-labelledby="gallery-title">
-      <h2 id="gallery-title">Что создают на курсах</h2>
+    ${course ? `<section class="home-showcase" aria-label="Что создают на курсах">
       <div class="tabs direction-tabs" role="group" aria-label="Направление">${available.map(item =>
         `<button type="button" data-category="${item.key}" aria-pressed="${item.key === direction.key}">${item.label}</button>`).join('')}</div>
       ${gallery(course, direction)}
     </section>` : '<p class="notice">Актуальные направления можно уточнить в чате школы.</p>'}
     ${courses.length ? `<section class="home-courses" aria-labelledby="course-list">
-      <div class="section-heading">
-        <h2 id="course-list">Курсы</h2>
-        <a class="button button-outline" href="#courses">Весь каталог <span class="link-chevron" aria-hidden="true"></span></a>
-      </div>
-      ${renderCourseCards(courses, { compact: true })}
+      <h2 id="course-list">Курсы</h2>
+      <ul class="home-course-list">
+        ${courses.map(item => `<li><strong>${escape(item.title)}</strong><span>${escape(item.summary)}</span></li>`).join('')}
+      </ul>
+      <a class="button button-outline" href="#courses">Ознакомиться с курсами <span class="link-chevron" aria-hidden="true"></span></a>
     </section>` : ''}
     <section class="school-format" aria-labelledby="school-format">
       <div class="section-heading">
@@ -176,30 +178,6 @@ function paymentInfo(course) {
 function quote(course) {
   const { months, monthly, total, installments } = course;
   return { months, monthly, total, installments };
-}
-
-function prices() {
-  const priceGroups = [];
-  const mainCategories = new Set(['2d', '3d', 'games']);
-  for (const course of courses) {
-    const group = mainCategories.has(course.category) && priceGroups.find(existing =>
-      existing.every(member => mainCategories.has(member.category) && member.category !== course.category) &&
-      JSON.stringify(quote(existing[0])) === JSON.stringify(quote(course)));
-    if (group) group.push(course);
-    else priceGroups.push([course]);
-  }
-  return `
-    <div class="stack">
-      <div class="screen-intro">
-        <h1>Стоимость обучения</h1>
-        <p class="subtitle">Бесплатный пробный урок поможет выбрать направление.</p>
-      </div>
-      <div class="price-grid">${priceGroups.map(group => `<article class="panel price-card">
-        <h2>${escape(group.map(course => course.title).join(', '))}</h2>
-        ${paymentInfo(group[0])}
-        <div><a class="line-link" href="${applyLink('course', group.length === 1 ? group[0].id : null)}">Записаться на курс</a></div>
-      </article>`).join('') || '<p class="notice">Школа уточняет цены. Напишите нам в Telegram, чтобы узнать актуальные условия.</p>'}</div>
-    </div>`;
 }
 
 function about() {
@@ -262,6 +240,8 @@ function coursePage(course) {
 function application(query) {
   const type = query.get('kind') === 'course' ? 'course' : 'trial';
   const selectedCourse = query.get('course');
+  const start = type === 'course' && exampleStart(selectedCourse, query.get('start'));
+  const startLabel = start ? `Пример старта: ${formatStart(start.date)}. Дату подтвердит школа.` : '';
   if (pagesDemo) {
     const course = courses.find(item => item.id === selectedCourse);
     const title = type === 'trial' ? 'Бесплатный пробный урок' : 'Запись на курс';
@@ -270,6 +250,7 @@ function application(query) {
         <div class="screen-intro">
           <h1>${title}</h1>
           ${course ? `<p class="subtitle">${escape(course.title)}</p>` : ''}
+          ${startLabel ? `<p class="schedule-note">${startLabel}</p>` : ''}
         </div>
         <div class="panel stack">
           <p>Это демоверсия ArtForms. Чтобы записаться, напишите школе в Telegram.</p>
@@ -297,6 +278,7 @@ function application(query) {
             ${courseOptions(selectedCourse)}
           </select>
         </div>
+        ${start ? `<p class="schedule-note" id="start-preference" data-course="${start.courseId}" data-date="${start.date}">${startLabel}</p>` : ''}
         <p class="form-help" id="form-price" aria-live="polite">${formPrice(type, selectedCourse)}</p>
         <div class="field">
           <label for="name">Как к вам обращаться?</label>
@@ -325,8 +307,15 @@ function formPrice(type, id) {
   return selected ? `${rubles.format(selected.monthly)} / мес. · ${rubles.format(selected.total)} за весь курс` : '';
 }
 
+function selectedStart(form, values) {
+  const start = form.querySelector('#start-preference');
+  return start && values.get('kind') === 'course' && values.get('courseId') === start.dataset.course ? start.dataset.date : null;
+}
+
 function updateFormPrice(form) {
   const values = new FormData(form);
+  const start = form.querySelector('#start-preference');
+  if (start) start.hidden = !selectedStart(form, values);
   form.querySelector('#form-price').textContent = formPrice(values.get('kind'), values.get('courseId'));
 }
 
@@ -352,21 +341,23 @@ function success(result) {
 function render({ focus = false } = {}) {
   const { page, id, query } = route();
   const course = courses.find(item => item.id === id);
-  const active = page === 'course' ? 'courses' : ['courses', 'prices', 'apply'].includes(page) ? page : 'home';
+  const active = page === 'course' ? 'courses' : ['courses', 'about', 'apply'].includes(page) ? page : 'home';
   masthead.hidden = page === 'home';
   main.classList.toggle('home-screen', page === 'home');
   const renderPage = {
     home,
     about,
     courses: courseCatalog,
-    prices,
     course: () => course && coursePage(course),
-    apply: () => confirmation ? success(confirmation) : application(query),
+    apply: () => {
+      if (!query.has('kind')) return renderSchedule(courses, scheduleState, { escape, applyLink });
+      return confirmation ? success(confirmation) : application(query);
+    },
   };
   main.innerHTML = (Object.hasOwn(renderPage, page) && renderPage[page]()) ||
     '<div class="stack"><h1>Раздел не найден</h1><a class="line-link" href="#home">На главную</a></div>';
 
-  const booking = ['home', 'courses', 'prices', 'about'].includes(page) || (page === 'course' && course);
+  const booking = ['home', 'courses', 'about'].includes(page) || (page === 'course' && course);
   action.innerHTML = booking
     ? `<a class="button button-primary button-wide" href="${applyLink('trial', page === 'course' ? course.id : null)}">На бесплатный пробный урок</a>`
     : '';
@@ -389,6 +380,7 @@ async function submit(form) {
     kind: values.get('kind'),
     courseId: course?.id ?? null,
     initData: tg?.initData ?? '',
+    requestedStart: selectedStart(form, values),
     ...(course ? { quote: quote(course) } : {}),
   };
   const error = form.querySelector('#application-error');
@@ -427,7 +419,9 @@ async function submit(form) {
     }
     pendingRequest = null;
     confirmation = data;
-    if (route().page === 'apply') render({ focus: true });
+    const current = route();
+    if (current.page === 'apply' && current.query.has('kind') && form.isConnected) render({ focus: true });
+    else confirmation = null;
   } catch {
     error.textContent = 'Связь с сервером прервалась. Попробуйте отправить заявку ещё раз.';
   } finally {
@@ -448,6 +442,18 @@ function pick(event) {
     stage = Number(button.dataset.stage);
     render();
     main.querySelector(`[data-stage="${stage}"]`)?.focus({ preventScroll: true });
+  } else if (button.dataset.scheduleView || button.dataset.month || button.dataset.startDay) {
+    if (button.dataset.scheduleView) scheduleState.view = button.dataset.scheduleView;
+    if (button.dataset.month) {
+      scheduleState.month += Number(button.dataset.month);
+      scheduleState.selected = null;
+    }
+    if (button.dataset.startDay) scheduleState.selected = button.dataset.startDay;
+    const selector = button.dataset.scheduleView ? '[data-schedule-view="' + button.dataset.scheduleView + '"]'
+      : button.dataset.month ? '[data-month="' + button.dataset.month + '"]'
+        : '[data-start-day="' + button.dataset.startDay + '"]';
+    render();
+    main.querySelector(selector)?.focus({ preventScroll: true });
   } else if (button.id === 'retry') {
     void load();
   }
@@ -488,7 +494,7 @@ main.addEventListener('submit', event => {
 });
 window.addEventListener('hashchange', () => {
   if (!ready) return;
-  if (route().page !== 'apply') confirmation = null;
+  confirmation = null;
   render({ focus: true });
 });
 

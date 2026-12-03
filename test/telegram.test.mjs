@@ -52,7 +52,7 @@ test('private /start opens the three public Mini App routes', async t => {
   const payload = JSON.parse(options.body)
   assert.equal(payload.chat_id, 20)
   assert.deepEqual(payload.reply_markup.inline_keyboard.flat().map(button => button.web_app.url), [
-    appUrl, appUrl + '#prices', appUrl + '#apply',
+    appUrl, appUrl + '#courses', appUrl + '#apply',
   ])
 })
 

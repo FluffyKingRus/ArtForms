@@ -111,7 +111,7 @@ export async function processUpdate(token, update, appUrl) {
     + 'Посмотрите, что создают ученики, сравните цены или запишитесь на бесплатный пробный урок.',
     [
       [webAppButton('Посмотреть работы', appUrl)],
-      [webAppButton('Цены', appUrl, 'prices'), webAppButton('Записаться', appUrl, 'apply')],
+      [webAppButton('Курсы', appUrl, 'courses'), webAppButton('Записаться', appUrl, 'apply')],
     ])
 }
 

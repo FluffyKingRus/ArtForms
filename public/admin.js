@@ -191,6 +191,7 @@ function leadSummary(lead) {
   return `<dl>
     <dt>Контакт</dt><dd>${escape(lead.contact)} ${account}</dd>
     <dt>Запись</dt><dd>${escape(kinds[lead.kind])} · ${escape(lead.courseTitle || 'Помогите выбрать')}</dd>
+    ${lead.requestedStart ? `<dt>Дата из примера расписания</dt><dd>${escape(lead.requestedStart.split('-').reverse().join('.'))}</dd>` : ''}
     <dt>Источник</dt><dd>${escape(sourceName(lead.source))}</dd>
     <dt>Создана</dt><dd>${datetime(lead.createdAt)}</dd>
     ${price ? `<dt>Цена при записи</dt><dd>${money(price.total)} · ${money(price.monthly)} / мес.</dd>` : ''}
