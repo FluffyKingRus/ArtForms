@@ -1,0 +1,449 @@
+const main = document.querySelector('#screen');
+const action = document.querySelector('#dock-action');
+const tg = window.Telegram?.WebApp;
+const rubles = new Intl.NumberFormat('ru-RU', {
+  style: 'currency',
+  currency: 'RUB',
+  maximumFractionDigits: 0,
+});
+const address = 'Красноярск, ул. Академика Вавилова, 2А';
+const schoolChat = 'https://t.me/artforms_krsk';
+const map = 'https://yandex.ru/maps/?text=' + encodeURIComponent(address);
+const directions = [
+  { key: '2d', label: '2D', stages: ['Эскиз', 'Цвет', 'Детали'] },
+  { key: '3d', label: '3D', stages: ['Форма', 'Сетка', 'Материалы'] },
+  { key: 'games', label: 'Игры', stages: ['Блокаут', 'Свет', 'Сцена'] },
+  { key: 'ai', label: 'AI', stages: ['Задача', 'Черновик', 'Результат'] },
+];
+
+let courses = [];
+let category = '3d';
+let stage = null;
+const seenCourses = new Set();
+let confirmation = null;
+let pendingRequest = null;
+
+tg?.ready();
+tg?.expand();
+tg?.setHeaderColor?.('#111111');
+tg?.setBackgroundColor?.('#111111');
+
+function escape(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char]);
+}
+
+function imageUrl(value) {
+  if (!value) return null;
+  try {
+    const url = new URL(value, window.location.origin);
+    return url.origin === window.location.origin || url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function courseLink(id) {
+  return '#course/' + encodeURIComponent(id);
+}
+
+function applyLink(kind, courseId) {
+  const params = new URLSearchParams({ kind });
+  if (courseId) params.set('course', courseId);
+  return '#apply?' + params;
+}
+
+function route() {
+  const [path = '', query = ''] = window.location.hash.slice(1).split('?', 2);
+  const [routeName, id] = path.split('&', 1)[0].split('/');
+  const page = !routeName || routeName.startsWith('tgWebApp') ? 'home' : routeName;
+  try {
+    return { page, id: decodeURIComponent(id ?? ''), query: new URLSearchParams(query) };
+  } catch {
+    return { page: 'unknown', query: new URLSearchParams() };
+  }
+}
+
+function duration(months) {
+  const plural = new Intl.PluralRules('ru').select(months);
+  return `${months} ${{ one: 'месяц', few: 'месяца', many: 'месяцев' }[plural] ?? 'месяца'}`;
+}
+
+function track(course) {
+  if (!course || seenCourses.has(course.id)) return;
+  seenCourses.add(course.id);
+  void fetch('/api/views', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ courseId: course.id }),
+    keepalive: true,
+  }).then(response => {
+    if (!response.ok) seenCourses.delete(course.id);
+  }).catch(() => seenCourses.delete(course.id));
+}
+
+function gallery(course, direction) {
+  const images = (course.media ?? []).map(imageUrl).filter(Boolean);
+  const fixed = images.length === 0;
+  const labels = fixed || images.length === direction.stages.length
+    ? direction.stages
+    : images.map((_, index) => `Кадр ${index + 1}`);
+  const current = Math.min(stage ?? labels.length - 1, labels.length - 1);
+  const overview = fixed && stage === null;
+  const image = fixed
+    ? `/media/${direction.key}-${overview ? 'overview' : current}.webp`
+    : images[current];
+  return `
+    <figure class="gallery">
+      <img class="gallery-image" src="${escape(image)}" alt="${escape(fixed ? course.title : course.project || course.title)} · ${escape(overview ? labels.join(', ') : labels[current])}" width="750" height="400">
+      ${labels.length > 1 ? `<div class="stages" role="group" aria-label="Этап проекта">${labels.map((label, index) =>
+        `<button type="button" data-stage="${index}" aria-pressed="${!overview && index === current}">${escape(label)}</button>`).join('')}</div>` : ''}
+      <figcaption class="gallery-caption"><span>${fixed ? 'Демонстрационный проект' : 'Пример проекта'}</span><a class="line-link" href="${courseLink(course.id)}">О направлении</a></figcaption>
+    </figure>`;
+}
+
+function home() {
+  const available = directions.filter(item => courses.some(course => course.category === item.key));
+  const direction = available.find(item => item.key === category) ?? available[0];
+  const course = courses.find(item => item.category === direction?.key);
+  track(course);
+  return `
+    <section class="hero-copy">
+      <p class="eyebrow">Офлайн · Красноярск</p>
+      <h1>Школа компьютерной графики</h1>
+      <p class="subtitle">Научим 2D, 3D и геймдеву с нуля</p>
+    </section>
+    ${course ? `<section aria-labelledby="gallery-title">
+      <h2 id="gallery-title">Что создают на курсах</h2>
+      <div class="tabs direction-tabs" role="group" aria-label="Направление">${available.map(item =>
+        `<button type="button" data-category="${item.key}" aria-pressed="${item.key === direction.key}">${item.label}</button>`).join('')}</div>
+      ${gallery(course, direction)}
+      <div class="course-summary">
+        <h3>${escape(course.title)}</h3>
+        <p class="subtitle">${escape(course.summary)}</p>
+      </div>
+    </section>` : '<p class="notice">Актуальные направления можно уточнить в чате школы.</p>'}
+    ${courses.length ? `<section class="block stack" aria-labelledby="course-list">
+      <h2 id="course-list">Курсы</h2>
+      <ul class="info-list panel">${courses.map(item => `<li><a class="line-link" href="${courseLink(item.id)}">${escape(item.title)}</a><span>${escape(item.summary)}</span></li>`).join('')}</ul>
+    </section>` : ''}
+    <section class="block stack" aria-labelledby="school-format">
+      <h2 id="school-format">Как проходит обучение</h2>
+      <p>В классе, в мини-группах до 6 человек. Школа предоставляет технику и программы. Разберёте тему, сразу попробуете её на практике и получите обратную связь.</p>
+      <div><a class="line-link" href="#about">Познакомиться со школой</a></div>
+    </section>`;
+}
+
+function paymentInfo(course) {
+  return `
+    <p class="price-major">${rubles.format(course.monthly)} <small>/ мес.</small></p>
+    <p class="price-meta">${duration(course.months)} · ${rubles.format(course.total)} за весь курс</p>
+    ${course.installments?.length ? `<details>
+      <summary>Варианты оплаты</summary>
+      <dl>${course.installments.map(option =>
+        `<div class="dl-row"><dt>Рассрочка на ${duration(option.months)}</dt><dd>${rubles.format(option.monthly)} / мес.</dd></div>`).join('')}</dl>
+    </details>` : ''}`;
+}
+
+function quote(course) {
+  const { months, monthly, total, installments } = course;
+  return { months, monthly, total, installments };
+}
+
+function prices() {
+  const priceGroups = [];
+  const mainCategories = new Set(['2d', '3d', 'games']);
+  for (const course of courses) {
+    const group = mainCategories.has(course.category) && priceGroups.find(existing =>
+      existing.every(member => mainCategories.has(member.category) && member.category !== course.category) &&
+      JSON.stringify(quote(existing[0])) === JSON.stringify(quote(course)));
+    if (group) group.push(course);
+    else priceGroups.push([course]);
+  }
+  return `
+    <div class="stack">
+      <div class="screen-intro">
+        <h1>Стоимость обучения</h1>
+        <p class="subtitle">Бесплатный пробный урок поможет выбрать направление.</p>
+      </div>
+      <div class="price-grid">${priceGroups.map(group => `<article class="panel price-card">
+        <h2>${escape(group.map(course => course.title).join(', '))}</h2>
+        ${paymentInfo(group[0])}
+        <div><a class="line-link" href="${applyLink('course', group.length === 1 ? group[0].id : null)}">Записаться на курс</a></div>
+      </article>`).join('') || '<p class="notice">Школа уточняет цены. Напишите нам в Telegram, чтобы узнать актуальные условия.</p>'}</div>
+    </div>`;
+}
+
+function about() {
+  return `
+    <div class="stack">
+      <div class="screen-intro">
+        <p class="eyebrow">ArtForms · Красноярск</p>
+        <h1>О школе</h1>
+        <p class="subtitle">Компьютерная графика и разработка игр с нуля в очных мини-группах.</p>
+      </div>
+      <section class="panel stack">
+        <h2>Как проходят занятия</h2>
+        <p>На занятии вы разбираете тему, применяете её на практике, получаете обратную связь и дорабатываете проект. В группе до 6 человек. Школа предоставляет компьютеры и программы.</p>
+      </section>
+      <section class="panel stack">
+        <h2>Преподаватели</h2>
+        <ul class="info-list">
+          <li><b>Михаил Деркач</b><span>3D Hard Surface и окружение</span></li>
+          <li><b>Святослав Власов</b><span>3D-персонажи</span></li>
+          <li><b>Александр Казанцев</b><span>GameDev и AI</span></li>
+        </ul>
+      </section>
+      <section class="panel stack">
+        <h2>Как нас найти</h2>
+        <p>${address}</p>
+        <div><a class="button" href="${map}" target="_blank" rel="noopener">Открыть на карте</a></div>
+        <a class="line-link" href="${schoolChat}" target="_blank" rel="noopener">Написать школе в Telegram</a>
+      </section>
+    </div>`;
+}
+
+function coursePage(course) {
+  track(course);
+  const tools = Array.isArray(course.tools) ? course.tools.join(' · ') : course.tools;
+  const direction = directions.find(item => item.key === course.category);
+  const image = imageUrl(course.media?.at(-1)) ?? (direction ? `/media/${direction.key}-2.webp` : null);
+  return `
+    <div class="stack">
+      <a class="line-link screen-back" href="#home">← Все направления</a>
+      <div class="screen-intro">
+        <h1>${escape(course.title)}</h1>
+        <p class="subtitle">${escape(course.summary)}</p>
+      </div>
+      ${image ? `<figure class="gallery"><img class="gallery-image" src="${escape(image)}" alt="${escape(course.project || course.title)}" width="750" height="400"><figcaption class="gallery-caption">${course.media?.length ? 'Пример проекта' : 'Демонстрационный проект'}</figcaption></figure>` : ''}
+      <section class="panel stack">
+        <h2>Чему вы научитесь</h2>
+        <p>${escape(course.description)}</p>
+        ${course.project ? `<p><b>Пример проекта</b> · ${escape(course.project)}</p>` : ''}
+        ${tools ? `<p><b>Инструменты</b> · ${escape(tools)}</p>` : ''}
+      </section>
+      <section class="panel price-card">
+        <h2>Стоимость</h2>
+        ${paymentInfo(course)}
+        <div><a class="line-link" href="${applyLink('course', course.id)}">Записаться на курс</a></div>
+      </section>
+      <details class="panel"><summary>Нужен ли опыт?</summary><p>Можно начать с основ выбранного направления. На пробном уроке вы познакомитесь с программами и преподавателем.</p></details>
+    </div>`;
+}
+
+function application(query) {
+  const type = query.get('kind') === 'course' ? 'course' : 'trial';
+  const selectedCourse = query.get('course');
+  return `
+    <div class="stack">
+      <div class="screen-intro">
+        <h1>Запись в ArtForms</h1>
+        <p class="subtitle">Оставьте контакт. Школа свяжется с вами и согласует время.</p>
+      </div>
+      <form class="panel fields" id="application-form">
+        <fieldset>
+          <legend class="field-title">Куда записаться?</legend>
+          <div class="option-grid">
+            <label><input type="radio" name="kind" value="trial" ${type === 'trial' ? 'checked' : ''}> Бесплатный пробный</label>
+            <label><input type="radio" name="kind" value="course" ${type === 'course' ? 'checked' : ''}> На курс</label>
+          </div>
+        </fieldset>
+        <div class="field">
+          <label for="course">Направление</label>
+          <select id="course" name="courseId">
+            ${courseOptions(selectedCourse)}
+          </select>
+        </div>
+        <p class="form-help" id="form-price" aria-live="polite">${formPrice(type, selectedCourse)}</p>
+        <div class="field">
+          <label for="name">Как к вам обращаться?</label>
+          <input id="name" name="name" autocomplete="given-name" required minlength="2" maxlength="80">
+        </div>
+        <div class="field">
+          <label for="contact">Телефон или @имя в Telegram</label>
+          <input id="contact" name="contact" required minlength="5" maxlength="80" aria-describedby="contact-help">
+          <small id="contact-help">По этому контакту сотрудник школы ответит на заявку.</small>
+        </div>
+        <label class="consent-label"><input type="checkbox" required> Согласен(-на) передать школе имя и контакт для ответа на заявку.</label>
+        <p class="message" id="application-error" role="alert"></p>
+        <button class="button button-primary button-wide" type="submit">Отправить заявку</button>
+      </form>
+    </div>`;
+}
+
+function courseOptions(selected) {
+  return '<option value="">Помогите выбрать</option>' +
+    courses.map(course => `<option value="${escape(course.id)}" ${course.id === selected ? 'selected' : ''}>${escape(course.title)}</option>`).join('');
+}
+
+function formPrice(type, id) {
+  if (type === 'trial') return 'Пробный урок бесплатный.';
+  const selected = courses.find(course => course.id === id);
+  return selected ? `${rubles.format(selected.monthly)} / мес. · ${rubles.format(selected.total)} за весь курс` : '';
+}
+
+function updateFormPrice(form) {
+  const values = new FormData(form);
+  form.querySelector('#form-price').textContent = formPrice(values.get('kind'), values.get('courseId'));
+}
+
+function success(result) {
+  return `
+    <div class="stack">
+      <div class="screen-intro">
+        <p class="eyebrow">Заявка № ${escape(result.id)}</p>
+        <h1>Заявка принята</h1>
+        <p class="subtitle">Сотрудник ArtForms свяжется с вами по указанному контакту, чтобы согласовать время.</p>
+      </div>
+      <div class="panel stack response">
+        <p><b>${result.kind === 'trial' ? 'Бесплатный пробный урок' : 'Запись на курс'}</b></p>
+        <p>${escape(result.courseTitle ?? 'Поможем выбрать направление')}</p>
+        ${result.notification === 'sent' ? '<p>Подтверждение уже в чате с ботом.</p>' : ''}
+        <p>${address}</p>
+        <div><a class="line-link" href="${map}" target="_blank" rel="noopener">Открыть на карте</a></div>
+      </div>
+      <div><a class="button" href="#home">Вернуться на главную</a></div>
+    </div>`;
+}
+
+function render({ focus = false } = {}) {
+  const { page, id, query } = route();
+  const course = courses.find(item => item.id === id);
+  const active = page === 'prices' || page === 'apply' ? page : 'home';
+  const renderPage = {
+    home,
+    about,
+    prices,
+    course: () => course && coursePage(course),
+    apply: () => confirmation ? success(confirmation) : application(query),
+  };
+  main.innerHTML = (Object.hasOwn(renderPage, page) && renderPage[page]()) ||
+    '<div class="stack"><h1>Раздел не найден</h1><a class="line-link" href="#home">На главную</a></div>';
+
+  const booking = page === 'home' || page === 'prices' || page === 'about' || (page === 'course' && course);
+  action.innerHTML = booking
+    ? `<a class="button button-primary button-wide" href="${applyLink('trial', page === 'course' ? course.id : null)}">На бесплатный пробный урок</a>`
+    : '';
+  for (const tab of document.querySelectorAll('[data-tab]')) {
+    if (tab.dataset.tab === active) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+  if (focus) {
+    main.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+}
+
+async function submit(form) {
+  const values = new FormData(form);
+  const course = courses.find(item => item.id === values.get('courseId'));
+  const payload = {
+    name: String(values.get('name')).trim(),
+    contact: String(values.get('contact')).trim(),
+    kind: values.get('kind'),
+    courseId: course?.id ?? null,
+    initData: tg?.initData ?? '',
+    ...(course ? { quote: quote(course) } : {}),
+  };
+  const error = form.querySelector('#application-error');
+  if (payload.name.length < 2 || payload.contact.length < 5) {
+    error.textContent = 'Проверьте имя и контакт.';
+    return;
+  }
+  const signature = JSON.stringify(payload);
+  if (pendingRequest?.signature !== signature) {
+    pendingRequest = { signature, id: crypto.randomUUID() };
+  }
+
+  const button = form.querySelector('button[type="submit"]');
+  error.textContent = '';
+  button.disabled = true;
+  button.textContent = 'Отправляем…';
+  try {
+    const response = await fetch('/api/applications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, requestId: pendingRequest.id }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      error.textContent = typeof data.error === 'string' ? data.error : 'Проверьте данные и попробуйте ещё раз.';
+      if (response.status === 409) {
+        try {
+          courses = await fetchCatalog();
+          form.elements.courseId.innerHTML = courseOptions(payload.courseId);
+          updateFormPrice(form);
+        } catch {
+          error.textContent += ' Обновите страницу, чтобы снова загрузить каталог.';
+        }
+      }
+      return;
+    }
+    pendingRequest = null;
+    confirmation = data;
+    if (route().page === 'apply') render({ focus: true });
+  } catch {
+    error.textContent = 'Связь с сервером прервалась. Попробуйте отправить заявку ещё раз.';
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Отправить заявку';
+  }
+}
+
+function pick(event) {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.category) {
+    category = button.dataset.category;
+    stage = null;
+    render();
+    main.querySelector(`[data-category="${category}"]`)?.focus();
+  } else if (button.dataset.stage !== undefined) {
+    stage = Number(button.dataset.stage);
+    render();
+    main.querySelector(`[data-stage="${stage}"]`)?.focus();
+  } else if (button.id === 'retry') {
+    void load();
+  }
+}
+
+let ready = false;
+let loading = false;
+async function fetchCatalog() {
+  const response = await fetch('/api/catalog', { cache: 'no-store' });
+  if (!response.ok) throw new Error('catalog');
+  return (await response.json()).courses;
+}
+
+async function load() {
+  if (loading) return;
+  loading = true;
+  main.innerHTML = '<p class="notice" role="status">Загружаем направления…</p>';
+  try {
+    courses = await fetchCatalog();
+    ready = true;
+    render();
+  } catch {
+    main.innerHTML = `<div class="stack"><h1>Каталог временно недоступен</h1><div><button id="retry" class="button" type="button">Обновить</button></div><a class="line-link" href="${schoolChat}">Написать школе в Telegram</a></div>`;
+  } finally {
+    loading = false;
+  }
+}
+
+main.addEventListener('click', pick);
+main.addEventListener('change', event => {
+  if (event.target.name === 'kind' || event.target.name === 'courseId') updateFormPrice(event.target.form);
+});
+main.addEventListener('submit', event => {
+  if (event.target.id !== 'application-form') return;
+  event.preventDefault();
+  if (!event.target.querySelector('button[type="submit"]').disabled) void submit(event.target);
+});
+window.addEventListener('hashchange', () => {
+  if (!ready) return;
+  if (route().page !== 'apply') confirmation = null;
+  render({ focus: true });
+});
+
+void load();

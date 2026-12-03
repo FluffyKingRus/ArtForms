@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#131313">
+  <title>Управление школой | ArtForms</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script type="module" src="/admin.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">К содержанию</a>
+  <div id="layout" class="layout" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="ArtForms, открыть мини-приложение">
+        <b aria-hidden="true">AF</b><span>ART<span class="accent-text">FORMS</span><small>Управление школой</small></span>
+      </a>
+      <nav id="nav" aria-label="Разделы панели"></nav>
+      <div class="account">
+        <span id="identity"></span>
+        <button id="logout" type="button" class="quiet">Выйти</button>
+      </div>
+    </aside>
+    <main id="main" class="main" tabindex="-1">
+      <header class="page-head"><h1 id="page-title"></h1></header>
+      <div id="notice" class="notice" role="status" hidden></div>
+      <div id="content"></div>
+    </main>
+  </div>
+  <main id="entry" class="entry" aria-labelledby="entry-title">
+    <div class="panel entry-card">
+      <span class="brand"><b aria-hidden="true">AF</b><span>ART<span class="accent-text">FORMS</span></span></span>
+      <h1 id="entry-title">Вход в админку</h1>
+      <form id="login" hidden>
+        <label>Логин<input name="username" autocomplete="username" maxlength="64" required></label>
+        <label>Пароль<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+        <button type="submit" class="primary">Войти</button>
+      </form>
+      <div id="login-status" role="status" class="muted">Проверяем сессию…</div>
+    </div>
+  </main>
+</body>
+</html>
