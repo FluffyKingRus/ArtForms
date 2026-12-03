@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import { initialCourses } from './catalog.mjs';
+import { initialCourses } from './catalog.js';
 
 export const now = () => new Date().toISOString();
 export const digest = value => createHash('sha256').update(value).digest('hex');

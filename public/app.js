@@ -1,6 +1,7 @@
 const main = document.querySelector('#screen');
 const action = document.querySelector('#dock-action');
-const tg = window.Telegram?.WebApp;
+const pagesDemo = location.pathname.endsWith('/public/app.html');
+const tg = pagesDemo ? null : window.Telegram?.WebApp;
 const rubles = new Intl.NumberFormat('ru-RU', {
   style: 'currency',
   currency: 'RUB',
@@ -71,7 +72,7 @@ function duration(months) {
 }
 
 function track(course) {
-  if (!course || seenCourses.has(course.id)) return;
+  if (pagesDemo || !course || seenCourses.has(course.id)) return;
   seenCourses.add(course.id);
   void fetch('/api/views', {
     method: 'POST',
@@ -92,7 +93,7 @@ function gallery(course, direction) {
   const current = Math.min(stage ?? labels.length - 1, labels.length - 1);
   const overview = fixed && stage === null;
   const image = fixed
-    ? `/media/${direction.key}-${overview ? 'overview' : current}.webp`
+    ? `./media/${direction.key}-${overview ? 'overview' : current}.webp`
     : images[current];
   return `
     <figure class="gallery">
@@ -208,7 +209,7 @@ function coursePage(course) {
   track(course);
   const tools = Array.isArray(course.tools) ? course.tools.join(' · ') : course.tools;
   const direction = directions.find(item => item.key === course.category);
-  const image = imageUrl(course.media?.at(-1)) ?? (direction ? `/media/${direction.key}-2.webp` : null);
+  const image = imageUrl(course.media?.at(-1)) ?? (direction ? `./media/${direction.key}-2.webp` : null);
   return `
     <div class="stack">
       <a class="line-link screen-back" href="#home">← Все направления</a>
@@ -235,6 +236,21 @@ function coursePage(course) {
 function application(query) {
   const type = query.get('kind') === 'course' ? 'course' : 'trial';
   const selectedCourse = query.get('course');
+  if (pagesDemo) {
+    const course = courses.find(item => item.id === selectedCourse);
+    const title = type === 'trial' ? 'Бесплатный пробный урок' : 'Запись на курс';
+    return `
+      <div class="stack">
+        <div class="screen-intro">
+          <h1>${title}</h1>
+          ${course ? `<p class="subtitle">${escape(course.title)}</p>` : ''}
+        </div>
+        <div class="panel stack">
+          <p>Это демоверсия ArtForms. Чтобы записаться, напишите школе в Telegram.</p>
+          <div><a class="button button-primary" href="${schoolChat}">Написать школе</a></div>
+        </div>
+      </div>`;
+  }
   return `
     <div class="stack">
       <div class="screen-intro">
@@ -411,6 +427,7 @@ function pick(event) {
 let ready = false;
 let loading = false;
 async function fetchCatalog() {
+  if (pagesDemo) return (await import('../catalog.js')).initialCourses;
   const response = await fetch('/api/catalog', { cache: 'no-store' });
   if (!response.ok) throw new Error('catalog');
   return (await response.json()).courses;
