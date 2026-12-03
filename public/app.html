@@ -7,11 +7,12 @@
   <meta name="description" content="ArtForms — офлайн-школа компьютерной графики в Красноярске. Направления, цены и запись на бесплатный пробный урок.">
   <title>ArtForms · Школа компьютерной графики</title>
   <link rel="stylesheet" href="./app.css">
+  <link rel="stylesheet" href="./course-cards.css">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <script type="module" src="./app.js"></script>
 </head>
 <body>
-  <header class="masthead">
+  <header class="masthead" hidden>
     <div class="page-width masthead-inner">
       <a class="brand" href="#home" aria-label="ArtForms, на главную"><b>ART<span>FORMS</span></b></a>
       <a class="small-link" href="#about">О школе</a>
@@ -23,10 +24,11 @@
   <footer class="dock" id="dock">
     <div class="page-width dock-inner">
       <div id="dock-action"></div>
-      <nav class="tabs dock-tabs" aria-label="Разделы приложения">
-        <a href="#home" data-tab="home">Школа</a>
-        <a href="#prices" data-tab="prices">Цены</a>
-        <a href="#apply" data-tab="apply">Записаться</a>
+      <nav class="dock-tabs" aria-label="Разделы приложения">
+        <a href="#home" data-tab="home"><span class="dock-icon icon-home" aria-hidden="true"></span>Главная</a>
+        <a href="#courses" data-tab="courses"><span class="dock-icon icon-courses" aria-hidden="true"></span>Курсы</a>
+        <a href="#prices" data-tab="prices"><span class="dock-icon icon-prices" aria-hidden="true"></span>Цены</a>
+        <a href="#apply" data-tab="apply"><span class="dock-icon icon-apply" aria-hidden="true"></span>Запись</a>
       </nav>
     </div>
   </footer>

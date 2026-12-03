@@ -11,6 +11,7 @@ import { processUpdate, sendConfirmation, sendConfirmedAppointment, verifyInitDa
 const publicRoot = new URL('./public/', import.meta.url);
 const assets = new Map([
   ['/', 'app.html'], ['/admin', 'admin.html'], ['/admin/', 'admin.html'],
+  ['/course-cards.css', 'course-cards.css'], ['/course-cards.js', 'course-cards.js'],
   ['/app.css', 'app.css'], ['/app.js', 'app.js'], ['/admin.css', 'admin.css'], ['/admin.js', 'admin.js'],
 ]);
 const mime = {

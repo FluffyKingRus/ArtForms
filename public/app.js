@@ -1,5 +1,8 @@
+import { renderCourseCards } from './course-cards.js';
+
 const main = document.querySelector('#screen');
 const action = document.querySelector('#dock-action');
+const masthead = document.querySelector('.masthead');
 const pagesDemo = location.pathname.endsWith('/public/app.html');
 const tg = pagesDemo ? null : window.Telegram?.WebApp;
 const rubles = new Intl.NumberFormat('ru-RU', {
@@ -111,29 +114,52 @@ function home() {
   track(course);
   return `
     <section class="hero-copy">
-      <p class="eyebrow">Офлайн · Красноярск</p>
+      <div class="hero-meta">
+        <p class="eyebrow">Офлайн · Красноярск</p>
+        <a class="brand" href="#about" aria-label="О школе ArtForms">ART<span>FORMS</span></a>
+      </div>
       <h1>Школа компьютерной графики</h1>
       <p class="subtitle">Научим 2D, 3D и геймдеву с нуля</p>
     </section>
-    ${course ? `<section aria-labelledby="gallery-title">
+    ${course ? `<section class="home-showcase" aria-labelledby="gallery-title">
       <h2 id="gallery-title">Что создают на курсах</h2>
       <div class="tabs direction-tabs" role="group" aria-label="Направление">${available.map(item =>
         `<button type="button" data-category="${item.key}" aria-pressed="${item.key === direction.key}">${item.label}</button>`).join('')}</div>
       ${gallery(course, direction)}
-      <div class="course-summary">
-        <h3>${escape(course.title)}</h3>
-        <p class="subtitle">${escape(course.summary)}</p>
-      </div>
     </section>` : '<p class="notice">Актуальные направления можно уточнить в чате школы.</p>'}
-    ${courses.length ? `<section class="block stack" aria-labelledby="course-list">
-      <h2 id="course-list">Курсы</h2>
-      <ul class="info-list panel">${courses.map(item => `<li><a class="line-link" href="${courseLink(item.id)}">${escape(item.title)}</a><span>${escape(item.summary)}</span></li>`).join('')}</ul>
+    ${courses.length ? `<section class="home-courses" aria-labelledby="course-list">
+      <div class="section-heading">
+        <h2 id="course-list">Курсы</h2>
+        <a class="button button-outline" href="#courses">Весь каталог <span class="link-chevron" aria-hidden="true"></span></a>
+      </div>
+      ${renderCourseCards(courses, { compact: true })}
     </section>` : ''}
-    <section class="block stack" aria-labelledby="school-format">
-      <h2 id="school-format">Как проходит обучение</h2>
-      <p>В классе, в мини-группах до 6 человек. Школа предоставляет технику и программы. Разберёте тему, сразу попробуете её на практике и получите обратную связь.</p>
-      <div><a class="line-link" href="#about">Познакомиться со школой</a></div>
+    <section class="school-format" aria-labelledby="school-format">
+      <div class="section-heading">
+        <h2 id="school-format">Как проходит обучение</h2>
+      </div>
+      <ul class="format-facts">
+        <li><b>До 6</b><span>человек в группе</span></li>
+        <li><b>В классе</b><span>техника и софт школы</span></li>
+      </ul>
+      <ol class="format-steps">
+        <li><span class="step-index" aria-hidden="true">01</span><div><h3>Разбираете тему</h3><p>Преподаватель объясняет приёмы на примерах.</p></div></li>
+        <li><span class="step-index" aria-hidden="true">02</span><div><h3>Пробуете на практике</h3><p>Сразу применяете новое в задании.</p></div></li>
+        <li><span class="step-index" aria-hidden="true">03</span><div><h3>Дорабатываете проект</h3><p>Получаете обратную связь и вносите правки.</p></div></li>
+      </ol>
+      <a class="button button-outline" href="#about">Познакомиться со школой <span class="link-chevron" aria-hidden="true"></span></a>
     </section>`;
+}
+
+function courseCatalog() {
+  return `
+    <div class="stack catalog">
+      <div class="screen-intro">
+        <h1>Курсы</h1>
+        <p class="subtitle">Сравните, чему научитесь, сколько длится обучение и сколько оно стоит.</p>
+      </div>
+      ${courses.length ? renderCourseCards(courses) : `<p class="notice">Уточните актуальные направления <a class="line-link" href="${schoolChat}">в чате школы</a>.</p>`}
+    </div>`;
 }
 
 function paymentInfo(course) {
@@ -212,7 +238,7 @@ function coursePage(course) {
   const image = imageUrl(course.media?.at(-1)) ?? (direction ? `./media/${direction.key}-2.webp` : null);
   return `
     <div class="stack">
-      <a class="line-link screen-back" href="#home">← Все направления</a>
+      <a class="line-link screen-back" href="#courses">← Все курсы</a>
       <div class="screen-intro">
         <h1>${escape(course.title)}</h1>
         <p class="subtitle">${escape(course.summary)}</p>
@@ -326,10 +352,13 @@ function success(result) {
 function render({ focus = false } = {}) {
   const { page, id, query } = route();
   const course = courses.find(item => item.id === id);
-  const active = page === 'prices' || page === 'apply' ? page : 'home';
+  const active = page === 'course' ? 'courses' : ['courses', 'prices', 'apply'].includes(page) ? page : 'home';
+  masthead.hidden = page === 'home';
+  main.classList.toggle('home-screen', page === 'home');
   const renderPage = {
     home,
     about,
+    courses: courseCatalog,
     prices,
     course: () => course && coursePage(course),
     apply: () => confirmation ? success(confirmation) : application(query),
@@ -337,7 +366,7 @@ function render({ focus = false } = {}) {
   main.innerHTML = (Object.hasOwn(renderPage, page) && renderPage[page]()) ||
     '<div class="stack"><h1>Раздел не найден</h1><a class="line-link" href="#home">На главную</a></div>';
 
-  const booking = page === 'home' || page === 'prices' || page === 'about' || (page === 'course' && course);
+  const booking = ['home', 'courses', 'prices', 'about'].includes(page) || (page === 'course' && course);
   action.innerHTML = booking
     ? `<a class="button button-primary button-wide" href="${applyLink('trial', page === 'course' ? course.id : null)}">На бесплатный пробный урок</a>`
     : '';
@@ -414,11 +443,11 @@ function pick(event) {
     category = button.dataset.category;
     stage = null;
     render();
-    main.querySelector(`[data-category="${category}"]`)?.focus();
+    main.querySelector(`[data-category="${category}"]`)?.focus({ preventScroll: true });
   } else if (button.dataset.stage !== undefined) {
     stage = Number(button.dataset.stage);
     render();
-    main.querySelector(`[data-stage="${stage}"]`)?.focus();
+    main.querySelector(`[data-stage="${stage}"]`)?.focus({ preventScroll: true });
   } else if (button.id === 'retry') {
     void load();
   }
