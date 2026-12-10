@@ -1,5 +1,5 @@
-import { renderCourseCards } from './course-cards.js?v=school-1';
-import { exampleStart, formatStart } from './schedule.js';
+import { renderCourseCards } from './course-cards.js?v=hybrid-1';
+import { exampleStart, formatStart, renderSchedule } from './schedule.js?v=hybrid-1';
 import { school, lesson, benefits, teachers } from './school.js';
 
 const main = document.querySelector('#screen');
@@ -13,7 +13,17 @@ const rubles = new Intl.NumberFormat('ru-RU', {
 });
 const { address, telegram: schoolChat } = school;
 const map = 'https://yandex.ru/maps/?text=' + encodeURIComponent(address);
+const directions = [
+  { key: '2d', label: '2D', stages: ['Эскиз', 'Цвет', 'Детали'] },
+  { key: '3d', label: '3D', stages: ['Форма', 'Сетка', 'Материалы'] },
+  { key: 'games', label: 'Игры', stages: ['Блокаут', 'Свет', 'Сцена'] },
+  { key: 'ai', label: 'AI', stages: ['Задача', 'Черновик', 'Результат'] },
+];
+
 let courses = [];
+let category = '3d';
+let stage = null;
+const scheduleState = { view: 'list', month: 0, selected: null };
 const seenCourses = new Set();
 let confirmation = null;
 let pendingRequest = null;
@@ -103,31 +113,63 @@ function individualCard() {
     </section>`;
 }
 
-function home() {
+function gallery(course, direction) {
+  const images = (course.media ?? []).map(imageUrl).filter(Boolean);
+  const fixed = images.length === 0;
+  const labels = fixed || images.length === direction.stages.length
+    ? direction.stages
+    : images.map((_, index) => `Кадр ${index + 1}`);
+  const current = Math.min(stage ?? labels.length - 1, labels.length - 1);
+  const image = fixed ? `./media/${direction.key}-${current}.webp` : images[current];
   return `
-    <section class="site-hero">
-      <img class="site-hero-art" src="./media/school-hero-0.webp" alt="" width="1200" height="675" fetchpriority="high">
-      <div class="site-hero-copy">
-        <p class="eyebrow">Офлайн-школа · Красноярск</p>
-        <h1>Создавайте игры, персонажей и миры <em>с нуля</em></h1>
-        <p>Школа компьютерной графики «Арт Формы». Начните с бесплатного урока, даже если раньше не работали в графических программах.</p>
-        <a class="button button-outline" href="#courses">Ознакомиться с курсами <span class="link-chevron" aria-hidden="true"></span></a>
-      </div>
+    <figure class="home-project">
+      <img class="gallery-image" src="${escape(image)}" alt="${escape(course.project || course.title)} · ${escape(labels[current])}" width="750" height="400">
+      <figcaption class="project-caption">
+        <a href="${courseLink(course.id)}"><strong>${escape(course.title)}</strong><span>${escape(course.summary)}</span></a>
+        ${fixed ? '<small>Демонстрационный проект</small>' : ''}
+      </figcaption>
+      ${labels.length > 1 ? `<div class="stages" role="group" aria-label="Этап проекта">${labels.map((label, index) =>
+        `<button type="button" data-stage="${index}" aria-pressed="${index === current}">${escape(label)}</button>`).join('')}</div>` : ''}
+    </figure>`;
+}
+
+function home() {
+  const available = directions.filter(item => courses.some(course => course.category === item.key));
+  const direction = available.find(item => item.key === category) ?? available[0];
+  const course = courses.find(item => item.category === direction?.key);
+  track(course);
+  return `
+    <section class="hero-copy">
+      <p class="eyebrow">Офлайн · Красноярск</p>
+      <h1>Школа компьютерной графики</h1>
+      <p class="subtitle">Научим 2D, 3D и геймдеву с нуля</p>
     </section>
-    ${courses.length ? `
-      <section class="section-block" aria-labelledby="course-list">
-        <h2 id="course-list">Направления обучения</h2>
-        <ul class="home-course-list">
-          ${courses.map(course => `<li><a href="${courseLink(course.id)}"><strong>${escape(course.title)}</strong><span>${escape(course.summary)}</span></a></li>`).join('')}
-        </ul>
-      </section>` : ''}
-    ${benefitsSection()}
-    <section class="panel visit-panel">
-      <div>
-        <h2>Попробуйте себя на занятии</h2>
-        <p>Куратор уточнит ваш уровень и поможет выбрать программу. Первый урок бесплатный.</p>
+    ${course ? `<section class="home-showcase" aria-label="Что создают на курсах">
+      <div class="tabs direction-tabs" role="group" aria-label="Направление">${available.map(item =>
+        `<button type="button" data-category="${item.key}" aria-pressed="${item.key === direction.key}">${item.label}</button>`).join('')}</div>
+      ${gallery(course, direction)}
+    </section>` : '<p class="notice">Актуальные направления можно уточнить в чате школы.</p>'}
+    ${courses.length ? `<section class="home-courses" aria-labelledby="course-list">
+      <h2 id="course-list">Курсы</h2>
+      <ul class="home-course-list">
+        ${courses.map(item => `<li><strong>${escape(item.title)}</strong><span>${escape(item.summary)}</span></li>`).join('')}
+      </ul>
+      <a class="button button-outline" href="#courses">Ознакомиться с курсами <span class="link-chevron" aria-hidden="true"></span></a>
+    </section>` : ''}
+    <section class="school-format" aria-labelledby="school-format">
+      <div class="section-heading">
+        <h2 id="school-format">Как проходит обучение</h2>
       </div>
-      <a class="button button-primary" href="${applyLink('trial')}">Записаться на пробный урок</a>
+      <ul class="format-facts">
+        <li><b>До 6</b><span>человек в группе</span></li>
+        <li><b>В классе</b><span>техника и софт школы</span></li>
+      </ul>
+      <ol class="format-steps">
+        <li><span class="step-index" aria-hidden="true">01</span><div><h3>Разбираете тему</h3><p>Преподаватель объясняет приёмы на примерах.</p></div></li>
+        <li><span class="step-index" aria-hidden="true">02</span><div><h3>Пробуете на практике</h3><p>Сразу применяете новое в задании.</p></div></li>
+        <li><span class="step-index" aria-hidden="true">03</span><div><h3>Дорабатываете проект</h3><p>Получаете обратную связь и вносите правки.</p></div></li>
+      </ol>
+      <a class="button button-outline" href="#about">Познакомиться со школой <span class="link-chevron" aria-hidden="true"></span></a>
     </section>`;
 }
 
@@ -196,27 +238,6 @@ function about() {
           <a href="${school.consent}">Обработка персональных данных</a>
         </div>
       </section>
-    </div>`;
-}
-
-function bookingStart() {
-  return `
-    <div class="stack">
-      <div class="screen-intro">
-        <h1>Запись в «Арт Формы»</h1>
-        <p class="subtitle">Оставьте заявку. Куратор ответит на вопросы и согласует ближайшее занятие.</p>
-      </div>
-      <section class="panel booking-option">
-        <h2>Бесплатный пробный урок</h2>
-        <p>Познакомитесь с программами, выполните первое задание и сможете спросить преподавателя, с чего начать.</p>
-        <a class="button button-primary" href="${applyLink('trial')}">Записаться на бесплатный урок</a>
-      </section>
-      <section class="panel booking-option">
-        <h2>Набор на курс</h2>
-        <p>Если уже выбрали направление, оставьте заявку. Школа подтвердит ближайший старт и условия оплаты.</p>
-        <a class="button button-outline" href="${applyLink('course')}">Оставить заявку на курс</a>
-      </section>
-      ${individualCard()}
     </div>`;
 }
 
@@ -362,6 +383,7 @@ function render({ focus = false } = {}) {
   const { page, id, query } = route();
   const course = courses.find(item => item.id === id);
   const active = page === 'course' ? 'courses' : ['courses', 'about', 'apply'].includes(page) ? page : 'home';
+  document.body.classList.toggle('legacy-layout', page === 'home' || page === 'apply');
   main.classList.toggle('home-screen', page === 'home');
   const renderPage = {
     home,
@@ -369,7 +391,7 @@ function render({ focus = false } = {}) {
     courses: courseCatalog,
     course: () => course && coursePage(course),
     apply: () => {
-      if (!query.has('kind')) return bookingStart();
+      if (!query.has('kind')) return renderSchedule(courses, scheduleState, { escape, applyLink });
       return confirmation ? success(confirmation) : application(query);
     },
   };
@@ -449,14 +471,39 @@ async function submit(form) {
   }
 }
 
-main.addEventListener('click', event => {
-  if (event.target.closest('#retry')) void load();
-});
+function pick(event) {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.category) {
+    category = button.dataset.category;
+    stage = null;
+    render();
+    main.querySelector(`[data-category="${category}"]`)?.focus({ preventScroll: true });
+  } else if (button.dataset.stage !== undefined) {
+    stage = Number(button.dataset.stage);
+    render();
+    main.querySelector(`[data-stage="${stage}"]`)?.focus({ preventScroll: true });
+  } else if (button.dataset.scheduleView || button.dataset.month || button.dataset.startDay) {
+    if (button.dataset.scheduleView) scheduleState.view = button.dataset.scheduleView;
+    if (button.dataset.month) {
+      scheduleState.month += Number(button.dataset.month);
+      scheduleState.selected = null;
+    }
+    if (button.dataset.startDay) scheduleState.selected = button.dataset.startDay;
+    const selector = button.dataset.scheduleView ? '[data-schedule-view="' + button.dataset.scheduleView + '"]'
+      : button.dataset.month ? '[data-month="' + button.dataset.month + '"]'
+        : '[data-start-day="' + button.dataset.startDay + '"]';
+    render();
+    main.querySelector(selector)?.focus({ preventScroll: true });
+  } else if (button.id === 'retry') {
+    void load();
+  }
+}
 
 let ready = false;
 let loading = false;
 async function fetchCatalog() {
-  if (pagesDemo) return (await import('../catalog.js?v=school-1')).initialCourses;
+  if (pagesDemo) return (await import('../catalog.js?v=hybrid-1')).initialCourses;
   const response = await fetch('/api/catalog', { cache: 'no-store' });
   if (!response.ok) throw new Error('catalog');
   return (await response.json()).courses;
@@ -477,6 +524,7 @@ async function load() {
   }
 }
 
+main.addEventListener('click', pick);
 main.addEventListener('change', event => {
   if (event.target.name === 'kind' || event.target.name === 'courseId') updateFormPrice(event.target.form);
 });
