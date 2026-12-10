@@ -1,5 +1,5 @@
-import { renderCourseCards } from './course-cards.js?v=hybrid-1';
-import { exampleStart, formatStart, renderSchedule } from './schedule.js?v=hybrid-1';
+import { renderCourseCards } from './course-cards.js?v=studio-1';
+import { exampleStart, formatStart, renderSchedule } from './schedule.js?v=studio-1';
 import { school, lesson, benefits, teachers } from './school.js';
 
 const main = document.querySelector('#screen');
@@ -119,17 +119,20 @@ function gallery(course, direction) {
   const labels = fixed || images.length === direction.stages.length
     ? direction.stages
     : images.map((_, index) => `Кадр ${index + 1}`);
-  const current = Math.min(stage ?? labels.length - 1, labels.length - 1);
-  const image = fixed ? `./media/${direction.key}-${current}.webp` : images[current];
+  const studioProject = fixed && direction.key === '3d';
+  const initialStage = studioProject ? 1 : labels.length - 1;
+  const current = Math.min(stage ?? initialStage, labels.length - 1);
+  const assetKey = studioProject ? 'studio-3d' : direction.key;
+  const image = fixed ? `./media/${assetKey}-${current}.webp` : images[current];
   return `
     <figure class="home-project">
       <img class="gallery-image" src="${escape(image)}" alt="${escape(course.project || course.title)} · ${escape(labels[current])}" width="750" height="400">
-      <figcaption class="project-caption">
-        <a href="${courseLink(course.id)}"><strong>${escape(course.title)}</strong><span>${escape(course.summary)}</span></a>
-        ${fixed ? '<small>Демонстрационный проект</small>' : ''}
-      </figcaption>
       ${labels.length > 1 ? `<div class="stages" role="group" aria-label="Этап проекта">${labels.map((label, index) =>
         `<button type="button" data-stage="${index}" aria-pressed="${index === current}">${escape(label)}</button>`).join('')}</div>` : ''}
+      <figcaption class="project-caption">
+        <a href="${courseLink(course.id)}"><strong>${escape(course.title)}</strong><span class="link-chevron" aria-hidden="true"></span></a>
+        ${fixed ? '<small>Демонстрационный проект</small>' : ''}
+      </figcaption>
     </figure>`;
 }
 
@@ -141,8 +144,8 @@ function home() {
   return `
     <section class="hero-copy">
       <p class="eyebrow">Офлайн · Красноярск</p>
-      <h1>Школа компьютерной графики</h1>
-      <p class="subtitle">Научим 2D, 3D и геймдеву с нуля</p>
+      <div class="title-mark"><h1>Школа компьютерной графики</h1></div>
+      <p class="subtitle">2D, 3D и геймдев с нуля</p>
     </section>
     ${course ? `<section class="home-showcase" aria-label="Что создают на курсах">
       <div class="tabs direction-tabs" role="group" aria-label="Направление">${available.map(item =>
@@ -383,7 +386,7 @@ function render({ focus = false } = {}) {
   const { page, id, query } = route();
   const course = courses.find(item => item.id === id);
   const active = page === 'course' ? 'courses' : ['courses', 'about', 'apply'].includes(page) ? page : 'home';
-  document.body.classList.toggle('legacy-layout', page === 'home' || page === 'apply');
+  document.body.classList.toggle('project-layout', page === 'home' || page === 'apply');
   main.classList.toggle('home-screen', page === 'home');
   const renderPage = {
     home,
@@ -503,7 +506,7 @@ function pick(event) {
 let ready = false;
 let loading = false;
 async function fetchCatalog() {
-  if (pagesDemo) return (await import('../catalog.js?v=hybrid-1')).initialCourses;
+  if (pagesDemo) return (await import('../catalog.js?v=studio-1')).initialCourses;
   const response = await fetch('/api/catalog', { cache: 'no-store' });
   if (!response.ok) throw new Error('catalog');
   return (await response.json()).courses;
