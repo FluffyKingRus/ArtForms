@@ -48,39 +48,31 @@ export function renderSchedule(courses, { view, month, selected }, { escape, app
   const label = view === 'calendar' && selected ? formatStart(selected) : 'Список стартов';
   return `
     <div class="stack schedule">
-      <div class="screen-intro title-mark">
+      <div class="screen-intro">
         <h1>Запись</h1>
-        <p class="subtitle">Выберите курс или пробный урок</p>
+        <p class="subtitle">Выберите старт курса или запишитесь на бесплатный пробный урок.</p>
       </div>
-      <section class="trial-card" aria-labelledby="trial-heading">
-        <div class="trial-card-copy">
-          <h2 id="trial-heading">Бесплатный пробный урок</h2>
-          <p>Поможем выбрать направление</p>
-          <a class="button button-primary" href="${applyLink('trial')}" aria-label="Записаться на бесплатный пробный урок">Записаться</a>
-        </div>
+      <div class="schedule-switch" role="group" aria-label="Вид расписания">
+        <button type="button" class="button" data-schedule-view="list" aria-pressed="${view === 'list'}">Ближайшие старты</button>
+        <button type="button" class="button" data-schedule-view="calendar" aria-pressed="${view === 'calendar'}">Календарь</button>
+      </div>
+      <p class="schedule-note"><b>Пример расписания.</b> Даты и количество мест условные. Актуальный набор уточняет школа.</p>
+      ${view === 'calendar' ? scheduleCalendar(entries, month, selected) : ''}
+      <section class="stack" aria-label="${label}">
+        ${visible.length ? visible.map(entry => `
+          <article class="start-card">
+            <time class="start-date" datetime="${entry.date}"><b>${dayOf(entry.date)}</b><span>янв.</span></time>
+            <div class="start-copy">
+              <h3>${escape(byId.get(entry.courseId).title)}</h3>
+              <p>Свободно <b>${entry.available} из ${entry.capacity}</b> мест</p>
+              <meter min="0" max="${entry.capacity}" value="${entry.available}" aria-label="Свободно ${entry.available} из ${entry.capacity} мест"></meter>
+            </div>
+            <a class="button button-outline" href="${applyLink('course', entry.courseId, entry.date)}" aria-label="Оставить заявку на курс ${escape(byId.get(entry.courseId).title)}">Оставить заявку</a>
+          </article>`).join('') : `<p class="notice">${view === 'calendar' && month === 0 && entries.length ? 'Выберите отмеченный день, чтобы увидеть курс.' : 'Нет запланированных стартов.'}</p>`}
       </section>
-      <section class="stack schedule-starts" aria-labelledby="starts-heading">
-        <h2 id="starts-heading">Старты курсов</h2>
-        <div class="schedule-switch" role="group" aria-label="Вид расписания">
-          <button type="button" class="button" data-schedule-view="list" aria-pressed="${view === 'list'}">Список</button>
-          <button type="button" class="button" data-schedule-view="calendar" aria-pressed="${view === 'calendar'}">Календарь</button>
-        </div>
-        <p class="schedule-note" id="schedule-note"><b>Пример расписания.</b> Даты и количество мест уточнит школа.</p>
-        ${view === 'calendar' ? scheduleCalendar(entries, month, selected) : ''}
-        <div class="start-list" role="group" aria-label="${label}">
-          ${visible.length ? visible.map(entry => `
-            <a class="start-card" href="${applyLink('course', entry.courseId, entry.date)}"
-              aria-label="Оставить заявку на курс ${escape(byId.get(entry.courseId).title)}"
-              aria-describedby="start-description-${entry.courseId}">
-              <time class="start-date" datetime="${entry.date}"><b>${dayOf(entry.date)}</b><span>янв.</span></time>
-              <div class="start-copy">
-                <h3>${escape(byId.get(entry.courseId).title)}</h3>
-                <p id="start-description-${entry.courseId}">${entry.available} из ${entry.capacity} мест</p>
-              </div>
-              <span class="link-chevron" aria-hidden="true"></span>
-            </a>`).join('') : `<p class="notice">${view === 'calendar' && month === 0 && entries.length ? 'Выберите отмеченный день, чтобы увидеть курс.' : 'Нет запланированных стартов.'}</p>`}
-        </div>
-        <div><a class="button button-outline" href="${applyLink('course')}">Записаться без выбора даты</a></div>
-      </section>
+      <div class="schedule-actions stack">
+        <a class="button button-primary" href="${applyLink('trial')}">На бесплатный пробный урок</a>
+        <a class="button" href="${applyLink('course')}">Записаться без выбора даты</a>
+      </div>
     </div>`;
 }
