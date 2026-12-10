@@ -22,7 +22,7 @@ const categories = {
   ai: 'AI / Нейросети',
   unity: 'Unity для подростков',
 };
-const kinds = { trial: 'Пробный урок', course: 'Обучение' };
+const kinds = { trial: 'Пробный урок', course: 'Обучение', individual: 'Индивидуально' };
 const roles = { admin: 'Администратор', staff: 'Сотрудник' };
 const zone = 'Asia/Krasnoyarsk';
 const formatDate = new Intl.DateTimeFormat('ru-RU', {
@@ -194,7 +194,7 @@ function leadSummary(lead) {
     ${lead.requestedStart ? `<dt>Дата из примера расписания</dt><dd>${escape(lead.requestedStart.split('-').reverse().join('.'))}</dd>` : ''}
     <dt>Источник</dt><dd>${escape(sourceName(lead.source))}</dd>
     <dt>Создана</dt><dd>${datetime(lead.createdAt)}</dd>
-    ${price ? `<dt>Цена при записи</dt><dd>${money(price.total)} · ${money(price.monthly)} / мес.</dd>` : ''}
+    ${price ? `<dt>Цена при записи</dt><dd>${price.perLesson ? money(price.perLesson) + ' за занятие' : (price.minMonths ? '' : money(price.total) + ' · ') + money(price.monthly) + ' / мес.'}</dd>` : ''}
   </dl>`;
 }
 
@@ -384,13 +384,17 @@ function courseEditor(entry, prices) {
         <label>Позиция в каталоге<input name="position" type="number" min="0" max="10000" value="${escape(course.position)}" required></label>
       </div>
       <div id="course-pricing" class="stack"${prices ? '' : ' hidden'}>
-        <label>Длительность, месяцев<input type="number" name="months" min="1" max="120" value="${escape(course.months)}" required></label>
+        <div class="duo">
+          <label>Длительность или верхняя граница, месяцев<input type="number" name="months" min="1" max="120" value="${escape(course.months)}" required></label>
+          <label>Нижняя граница, месяцев <small>Заполните для диапазона</small><input type="number" name="minMonths" min="1" max="119" value="${escape(course.minMonths)}"></label>
+        </div>
         <div class="duo">
           <label>Помесячно, ₽<input type="number" name="monthly" min="1" max="10000000" value="${escape(course.monthly)}" required></label>
-          <label>Полная стоимость, ₽<input type="number" name="total" min="1" max="100000000" value="${escape(course.total)}" required></label>
+          <label>Полная стоимость, ₽ <small>Для диапазона — за максимальный срок</small><input type="number" name="total" min="1" max="100000000" value="${escape(course.total)}" required></label>
         </div>
         <div class="stack">
           <h3>Банковская рассрочка</h3>
+          <label>Доступна, условия уточняет школа<select name="bankInstallments"><option value="no">Нет</option><option value="yes"${course.bankInstallments ? ' selected' : ''}>Да</option></select></label>
           <div id="financing" class="stack">${(course.installments ?? []).map(financingRow).join('')}</div>
           <div><button type="button" id="add-plan">Добавить вариант</button></div>
           <p id="finance-warning" class="warning" role="status"></p>
@@ -420,6 +424,8 @@ function courseValues(form, id) {
     tools: values.get('tools').split(',').map((tool) => tool.trim()).filter(Boolean),
     media: values.get('media').split(/\r?\n/).map((url) => url.trim()).filter(Boolean),
     months: Number(values.get('months')),
+    minMonths: Number(values.get('minMonths')) || null,
+    bankInstallments: values.get('bankInstallments') === 'yes',
     monthly: Number(values.get('monthly')),
     total: Number(values.get('total')),
     position: Number(values.get('position')),
@@ -449,7 +455,8 @@ function previewCourse(course) {
     <p class="pre-line">${escape(course.description)}</p>
     ${course.project ? `<p><b>Результат</b> · ${escape(course.project)}</p>` : ''}
     ${course.tools.length ? `<p><b>Программы</b> · ${escape(course.tools.join(', '))}</p>` : ''}
-    <p><b>${money(course.monthly)} / мес.</b> · ${course.months} мес. · ${money(course.total)}</p>
+    <p><b>${money(course.monthly)} / мес.</b> · ${course.minMonths ? `${course.minMonths}–${course.months} мес.` : `${course.months} мес. · ${money(course.total)}`}</p>
+    ${course.bankInstallments ? '<p>Доступна банковская рассрочка.</p>' : ''}
     ${course.installments.length ? `<ul>${course.installments.map((plan) => `<li>${plan.months} мес. × ${money(plan.monthly)}</li>`).join('')}</ul>` : ''}
     ${priceWarnings(course).map((warning) => `<p class="warning">${escape(warning)}</p>`).join('')}`;
 }

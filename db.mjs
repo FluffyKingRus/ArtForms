@@ -63,13 +63,17 @@ export function openDatabase(path, { username, password }) {
     CREATE INDEX IF NOT EXISTS notification_due ON notifications(state, next_at);
   `);
   transaction(db, () => {
-    const seed = db.prepare("INSERT OR IGNORE INTO metadata(key) VALUES ('catalog-v1')").run();
+    const seed = db.prepare("INSERT OR IGNORE INTO metadata(key) VALUES ('catalog-official-site-v2')").run();
     if (seed.changes) {
-      const insert = db.prepare('INSERT INTO courses VALUES (?, ?, ?, 1)');
+      const upsert = db.prepare(`INSERT INTO courses VALUES (?, ?, ?, 1)
+        ON CONFLICT(id) DO UPDATE SET draft = excluded.draft, published = excluded.published, revision = courses.revision + 1
+        WHERE courses.revision = 1`);
       for (const course of initialCourses) {
         const json = JSON.stringify(course);
-        insert.run(course.id, json, json);
+        upsert.run(course.id, json, json);
       }
+      db.prepare(`UPDATE courses SET draft = json_set(draft, '$.status', 'archived'), published = NULL, revision = revision + 1
+        WHERE id = 'unity' AND revision = 1`).run();
     }
     if (!db.prepare('SELECT 1 FROM users LIMIT 1').get() && password) {
       if (!/^[a-z0-9._-]{3,48}$/.test(username) || password.length < 14 || password.length > 200) {

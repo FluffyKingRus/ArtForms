@@ -108,7 +108,7 @@ export async function processUpdate(token, update, appUrl) {
 
   await sendMessage(token, message.chat.id,
     'Привет! ArtForms — офлайн-школа компьютерной графики в Красноярске.\n\n'
-    + 'Посмотрите, что создают ученики, сравните цены или запишитесь на бесплатный пробный урок.',
+    + 'Выберите направление или оставьте заявку на бесплатный пробный урок. Куратор поможет подобрать программу.',
     [
       [webAppButton('Посмотреть работы', appUrl)],
       [webAppButton('Курсы', appUrl, 'courses'), webAppButton('Записаться', appUrl, 'apply')],
@@ -116,7 +116,7 @@ export async function processUpdate(token, update, appUrl) {
 }
 
 export async function sendConfirmation(token, telegramId, { id, kind, courseTitle }, appUrl) {
-  const booking = kind === 'trial' ? 'Пробный урок' : 'Обучение'
+  const booking = ({ trial: 'Пробный урок', individual: 'Индивидуальное занятие' })[kind] ?? 'Обучение'
   try {
     await sendMessage(token, telegramId, [
       `ArtForms · заявка №${id} получена`,

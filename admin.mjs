@@ -51,6 +51,8 @@ function validatedCourse(id, input, publishing) {
     media: input.media.map(item => jsonString(item, 'Ссылка на изображение', 1500, true)),
     tools: input.tools.map(item => jsonString(item, 'Инструмент', 100, true)),
     months: integer(input.months, 'Длительность', publishing ? 1 : 0, 120),
+    minMonths: input.minMonths == null ? null : integer(input.minMonths, 'Минимальная длительность', 1, 120),
+    bankInstallments: input.bankInstallments === true,
     monthly: integer(input.monthly, 'Помесячная оплата', publishing ? 1 : 0, 10_000_000),
     total: integer(input.total, 'Полная стоимость', publishing ? 1 : 0, 100_000_000),
     installments: input.installments.map(item => {
@@ -66,6 +68,7 @@ function validatedCourse(id, input, publishing) {
   assert(course.media.every(mediaUrl), 'Используйте локальные пути /media/ или ссылки HTTPS.');
   assert(new Set(course.installments.map(item => item.months)).size === course.installments.length, 'Сроки рассрочки должны различаться.');
   if (publishing) {
+    assert(!course.minMonths || course.minMonths < course.months, 'Минимальная длительность должна быть меньше максимальной.');
     const plans = [{ months: course.months, monthly: course.monthly }, ...course.installments];
     const mismatch = plans.find(plan => plan.months * plan.monthly !== course.total);
     assert(!mismatch, 'Проверьте стоимость. Сумма платежей отличается от полной цены курса.');
@@ -138,7 +141,7 @@ function statistics(db, requestedDays) {
     const day = days.get(dayKey(Date.parse(lead.createdAt) + 7 * 3600000));
     if (!day) continue;
     day.applications += 1;
-    course(lead.courseId, names.get(lead.courseId) ?? lead.courseTitle ?? 'Помогите выбрать').applications += 1;
+    course(lead.kind === 'individual' ? 'individual' : lead.courseId, names.get(lead.courseId) ?? lead.courseTitle ?? 'Помогите выбрать').applications += 1;
     sources.set(lead.source, (sources.get(lead.source) ?? 0) + 1);
     funnel.applications += 1;
     const reached = new Set(lead.history.map(item => item.status));

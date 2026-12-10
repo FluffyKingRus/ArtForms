@@ -38,9 +38,11 @@ test('catalog, enrollment, staff workflow, accounting and publishing', async con
   assert.equal(csrf.status, 403);
 
   const { courses } = (await api('/api/catalog')).data;
-  assert.equal(courses.length, 5);
+  assert.equal(courses.length, 4);
   const original = courses.find(course => course.id === '3d');
   assert.equal(original.total, 252000);
+  assert.equal(original.minMonths, 3);
+  assert.equal(original.bankInstallments, true);
   assert.equal((await api('/api/views', { method: 'POST', body: { courseId: '3d' } })).status, 200);
 
   const application = {
@@ -98,6 +100,12 @@ test('catalog, enrollment, staff workflow, accounting and publishing', async con
   assert.equal((await submit({ ...application, requestId: 'another-request-456' })).status, 409);
   const oldLead = (await editor('/leads')).data.leads.find(item => item.id === leadId);
   assert.equal(oldLead.price.total, 252000);
+
+  const personal = await submit({ ...application, requestId: 'individual-request-123', courseId: null, kind: 'individual' });
+  assert.equal(personal.status, 201);
+  const individual = (await editor('/leads?kind=individual')).data.leads[0];
+  assert.equal(individual.courseTitle, 'Индивидуальные занятия');
+  assert.equal(individual.price.perLesson, 2500);
 
   assert.equal((await editor('/users/' + employee.data.user.id, { method: 'PATCH', body: { active: false } })).status, 200);
   assert.equal((await api('/api/admin/leads', { cookie: staff })).status, 401);

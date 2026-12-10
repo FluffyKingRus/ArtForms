@@ -7,10 +7,10 @@ const months = new Intl.PluralRules('ru');
 const monthNames = { one: 'месяц', few: 'месяца', many: 'месяцев' };
 
 const categoryArt = {
-  '2d': '2d-2.webp',
-  '3d': '3d-overview.webp',
-  games: 'games-2.webp',
-  ai: 'ai-2.webp',
+  '2d': 'school-direction-1.webp',
+  '3d': 'school-direction-0.webp',
+  games: 'school-direction-2.webp',
+  ai: 'school-direction-3.webp',
   unity: 'games-1.webp',
 };
 
@@ -28,16 +28,16 @@ const programSkills = {
     [/hard surface/i, 'Hard Surface'],
   ],
   gamedev: [
-    [/механик/i, 'Игровые механики'],
-    [/уровн/i, 'Сборка уровней'],
-    [/объект/i, 'Игровые объекты'],
-    [/игровой проект/i, 'Свой игровой проект'],
+    [/прототип/i, 'Игровой прототип'],
+    [/c#/i, 'Программирование на C#'],
+    [/график/i, 'Игровая графика'],
+    [/модел/i, '3D-модели'],
   ],
   ai: [
-    [/промпт/i, 'Промпты'],
+    [/промпт|формулировать задачи/i, 'Промпты'],
     [/изображени/i, 'Генерация изображений'],
-    [/ai-агент/i, 'AI-агенты'],
-    [/автоматизир/i, 'Автоматизация'],
+    [/3d-сцен/i, '3D-сцены'],
+    [/видео/i, 'Видео'],
   ],
   unity: [
     [/unity/i, 'Unity'],
@@ -82,7 +82,7 @@ function cardArt(course, category) {
 
   return `<figure class="curriculum-card-art">
     <img src="${escape(src)}" alt="" width="900" height="520" loading="lazy" decoding="async">
-    <figcaption>${custom ? 'Пример проекта' : 'Демонстрационный проект'}</figcaption>
+    ${custom ? '<figcaption>Пример проекта</figcaption>' : ''}
   </figure>`;
 }
 
@@ -91,7 +91,7 @@ function card(course, compact) {
   const skills = cardSkills(course, compact);
   const title = escape(course.title);
   const heading = compact ? 'h3' : 'h2';
-  const duration = `${course.months} ${monthNames[months.select(course.months)]}`;
+  const duration = `${course.minMonths ? course.minMonths + '–' : ''}${course.months} ${monthNames[months.select(course.months)]}`;
   return `
     <article class="curriculum-card" data-category="${category}">
       ${cardArt(course, category)}
@@ -112,7 +112,7 @@ function card(course, compact) {
             <dt>Помесячная оплата</dt>
             <dd>${money.format(course.monthly)}<small> / мес.</small></dd>
           </div>
-          ${compact ? '' : `<div>
+          ${compact || course.minMonths ? '' : `<div>
             <dt>Весь курс</dt>
             <dd>${money.format(course.total)}</dd>
           </div>`}

@@ -8,12 +8,13 @@ import { openDatabase, transaction, leadEntry, digest, now } from './db.mjs';
 import { assert, HttpError, jsonString, limiter, readJson, sendJson } from './http.mjs';
 import { processUpdate, sendConfirmation, sendConfirmedAppointment, verifyInitData } from './telegram.mjs';
 
+import { lesson } from './public/school.js';
 import { exampleStart } from './public/schedule.js';
 
 const publicRoot = new URL('./public/', import.meta.url);
 const assets = new Map([
   ['/', 'app.html'], ['/admin', 'admin.html'], ['/admin/', 'admin.html'],
-  ['/schedule.js', 'schedule.js'],
+  ['/schedule.js', 'schedule.js'], ['/school.js', 'school.js'],
   ['/course-cards.css', 'course-cards.css'], ['/course-cards.js', 'course-cards.js'],
   ['/app.css', 'app.css'], ['/app.js', 'app.js'], ['/admin.css', 'admin.css'], ['/admin.js', 'admin.js'],
 ]);
@@ -114,9 +115,10 @@ export function makeServer({
     assert(!contact || /^@[a-zA-Z0-9_]{3,32}$/.test(contact) || (/^\+?[\d\s()-]{7,25}$/.test(contact) && contact.replace(/\D/g, '').length >= 7)
       || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact), 'Укажите телефон, Telegram @username или электронную почту.');
     const { kind } = body;
-    assert(kind === 'trial' || kind === 'course', 'Выберите вариант записи.');
+    assert(['trial', 'course', 'individual'].includes(kind), 'Выберите вариант записи.');
     const courseId = body.courseId == null || body.courseId === '' ? null : jsonString(body.courseId, 'Курс', 60, true);
 
+    assert(kind !== 'individual' || !courseId, 'Индивидуальные занятия оформляются отдельно.');
     const requestedStart = body.requestedStart ?? null;
     assert(requestedStart === null || (kind === 'course' && exampleStart(courseId, requestedStart)), 'Выберите дату из примера расписания.');
 
@@ -125,17 +127,20 @@ export function makeServer({
       if (previous) return { id: previous.id, created: false };
       const course = publishedCourse(courseId);
       assert(!courseId || course, 'Курс больше не доступен. Обновите список направлений.', 409);
-      const price = course ? { title: course.title, months: course.months, monthly: course.monthly, total: course.total, installments: course.installments } : null;
+      const price = course
+        ? { title: course.title, months: course.months, minMonths: course.minMonths ?? null, monthly: course.monthly, total: course.total, installments: course.installments }
+        : kind === 'individual' ? { title: lesson.title, perLesson: lesson.price } : null;
       if (body.quote && price) {
         const quote = body.quote;
         const plans = JSON.stringify(price.installments.map(item => [item.months, item.monthly]));
         const quotedPlans = Array.isArray(quote.installments) && JSON.stringify(quote.installments.map(item => [item?.months, item?.monthly]));
-        assert(price.months === quote.months && price.monthly === quote.monthly && price.total === quote.total
+        assert(price.months === quote.months && (quote.minMonths === undefined || price.minMonths === quote.minMonths)
+          && price.monthly === quote.monthly && price.total === quote.total
           && plans === quotedPlans, 'Условия курса изменились. Проверьте обновлённую цену.', 409);
       }
       const id = randomUUID();
       const createdAt = now();
-      const courseTitle = course?.title ?? null;
+      const courseTitle = course?.title ?? (kind === 'individual' ? lesson.title : null);
       const assignee = null;
       const appointment = null;
       const note = '';
